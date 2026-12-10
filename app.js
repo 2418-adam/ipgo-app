@@ -4,7 +4,7 @@
  * 저장 전에 확인 화면, 저장 뒤 몇 분 동안은 '되돌리기'(서버에서 기록번호로 그 줄을 지움). */
 'use strict';
 
-var VERSION = '2026-11-26.1';
+var VERSION = '2026-12-10.1';
 var API = window.IPGO_API || '';
 var FIX = ['수정', '재작업'];
 var POST_WORKS = ['와이어', '도금', '연마', '열처리', '흑착색', '아노다이징'];
@@ -498,21 +498,40 @@ function undone(b, n) {
 
 var stream = null, detector = null, lastText = '', lastAt = 0, audio = null, camWanted = false, wake = null;
 
-function beep(warn) {
+/* <시험:소리> — tests/test_phone_app_js.py 가 이 구역만 떼어 node 로 돌려 본다 */
+/** 소리 장치를 준비해서 돌려준다 (Promise). 폰 브라우저는 화면을 누르기 전에 만든 소리 장치나, 앱이 뒤로 갔다 온 뒤의
+ *  소리 장치를 '멈춘 상태(suspended)'로 둔다 — 그대로 두면 "삑"이 안 난다. 그래서 쓸 때마다 깨우고(resume),
+ *  화면을 누를 때마다도 미리 깨워 둔다 (init 의 누르기 이벤트). 소리를 못 내는 폰이면 null. */
+function audioReady() {
   try {
-    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
-    [0, warn ? 0.2 : -1].forEach(function (at) {
-      if (at < 0) return;
-      var o = audio.createOscillator(), g = audio.createGain();
-      o.frequency.value = warn ? 700 : 1500; g.gain.value = 0.25;
-      o.connect(g); g.connect(audio.destination);
-      o.start(audio.currentTime + at); o.stop(audio.currentTime + at + 0.12);
-    });
-  } catch (e) { /* 소리 없음 */ }
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return Promise.resolve(null);
+    audio = audio || new AC();
+    if (audio.state === 'running' || !audio.resume) return Promise.resolve(audio);
+    return audio.resume().then(function () { return audio; }, function () { return null; });
+  } catch (e) { return Promise.resolve(null); }
+}
+
+function tone(a, warn) {
+  [0, warn ? 0.2 : -1].forEach(function (at) {
+    if (at < 0) return;
+    var o = a.createOscillator(), g = a.createGain();
+    o.frequency.value = warn ? 700 : 1500; g.gain.value = 0.5;   // 작업장에서도 들리게 (전에는 0.25)
+    o.connect(g); g.connect(a.destination);
+    o.start(a.currentTime + at); o.stop(a.currentTime + at + 0.15);
+  });
+}
+
+function beep(warn) {
+  var asked = Date.now();
+  audioReady().then(function (a) {
+    if (a && Date.now() - asked < 1000) tone(a, warn);   // 한참 뒤에야 깨어났으면 늦은 "삑"은 내지 않음
+  }).catch(function () { /* 소리 없음 */ });
   if (navigator.vibrate) navigator.vibrate(warn ? [120, 80, 120] : 120);
   var f = el('flash'); f.classList.toggle('warn', !!warn); f.classList.add('on');
   setTimeout(function () { f.classList.remove('on'); }, 120);
 }
+/* </시험:소리> */
 
 function loadJsQR() {
   if (window.jsQR) return Promise.resolve();
@@ -576,25 +595,88 @@ function found(text) {
   if (addFromQR(q, false)) beep(!!st.items[0].dup);
 }
 
+/* <시험:겨눔> — 화면 없이 셈만 하는 함수들. tests/test_phone_app_js.py 가 이 구역만 떼어 node 로 돌려 본다 */
+/** 화면의 겨눔 칸(흰 테두리)을 카메라 영상 좌표로 바꾼다. 영상은 칸을 꽉 채우게 가운데 맞춰 그려지고(object-fit: cover)
+ *  넘치는 쪽은 잘려서 안 보인다. box {w,h}: 화면의 영상 칸, aim {x,y,w,h}: 그 칸 안의 겨눔 칸, vw·vh: 영상 크기. 모르면 null */
+function aimInVideo(box, aim, vw, vh) {
+  if (!(box && aim && box.w > 0 && box.h > 0 && aim.w > 0 && aim.h > 0 && vw > 0 && vh > 0)) return null;
+  var s = Math.max(box.w / vw, box.h / vh);
+  var ox = (box.w - vw * s) / 2, oy = (box.h - vh * s) / 2;
+  return {x: (aim.x - ox) / s, y: (aim.y - oy) / s, w: aim.w / s, h: aim.h / s};
+}
+
+/** QR 하나의 가운데 점 (BarcodeDetector 의 cornerPoints·boundingBox). 위치를 모르면 null */
+function codeCenter(c) {
+  var pts = c && c.cornerPoints, b = c && c.boundingBox, x = 0, y = 0, i;
+  if (pts && pts.length) {
+    for (i = 0; i < pts.length; i++) { x += pts[i].x; y += pts[i].y; }
+    return {x: x / pts.length, y: y / pts.length};
+  }
+  if (b && b.width > 0 && b.height > 0) return {x: b.x + b.width / 2, y: b.y + b.height / 2};
+  return null;
+}
+
+/** 카메라에 보이는 QR 가운데 읽을 것 하나: 가운데 점이 겨눔 칸 안에 있는 것 중 칸 가운데에 가장 가까운 것.
+ *  칸 안에 없으면 null — 옆 도면의 QR이 먼저 잡혀도 읽지 않는다 (12-10: A005를 겨눴는데 A002가 읽힘).
+ *  겨눔 칸이나 QR 위치를 알 수 없는 폰에서는 예전처럼 먼저 잡힌 것. */
+function pickCode(codes, aim) {
+  if (!codes || !codes.length) return null;
+  if (!aim) return codes[0];
+  var cx = aim.x + aim.w / 2, cy = aim.y + aim.h / 2, best = null, bestD = 0, placed = 0, i, p, d;
+  for (i = 0; i < codes.length; i++) {
+    p = codeCenter(codes[i]);
+    if (!p) continue;
+    placed++;
+    if (p.x < aim.x || p.x > aim.x + aim.w || p.y < aim.y || p.y > aim.y + aim.h) continue;
+    d = (p.x - cx) * (p.x - cx) + (p.y - cy) * (p.y - cy);
+    if (!best || d < bestD) { best = codes[i]; bestD = d; }
+  }
+  return placed ? best : codes[0];
+}
+
+/** jsQR(아이폰)은 한 번에 QR 하나만 찾으므로 겨눔 칸 둘레(칸 크기의 반만큼 넓힌 곳)만 잘라서 찾는다. 겨눔 칸을 모르면 영상 전체 */
+function scanArea(aim, vw, vh) {
+  if (!aim) return {x: 0, y: 0, w: vw, h: vh};
+  var x0 = Math.max(0, Math.floor(aim.x - aim.w / 2)), y0 = Math.max(0, Math.floor(aim.y - aim.h / 2));
+  var x1 = Math.min(vw, Math.ceil(aim.x + aim.w * 1.5)), y1 = Math.min(vh, Math.ceil(aim.y + aim.h * 1.5));
+  if (x1 - x0 < 2 || y1 - y0 < 2) return {x: 0, y: 0, w: vw, h: vh};
+  return {x: x0, y: y0, w: x1 - x0, h: y1 - y0};
+}
+/* </시험:겨눔> */
+
+function aimNow(v) {   // 지금 화면의 겨눔 칸을 영상 좌표로 (못 재면 null → 예전처럼 읽음)
+  try {
+    var b = v.getBoundingClientRect(), a = document.querySelector('#cambox .aim').getBoundingClientRect();
+    return aimInVideo({w: b.width, h: b.height}, {x: a.left - b.left, y: a.top - b.top, w: a.width, h: a.height},
+                      v.videoWidth, v.videoHeight);
+  } catch (e) { return null; }
+}
+
 function scanLoop() {
   if (!stream) return;
   var v = el('video');
   if (v.readyState < 2) { setTimeout(scanLoop, 150); return; }
+  var aim = aimNow(v);
   if (detector) {
     detector.detect(v).then(function (codes) {
-      if (codes.length) found(codes[0].rawValue);
+      var one = pickCode(codes, aim);
+      if (one) found(one.rawValue);
       setTimeout(scanLoop, 120);
     }, function () { setTimeout(scanLoop, 300); });
     return;
   }
-  var c = el('canvas'), w = v.videoWidth, h = v.videoHeight;
-  var s = Math.min(1, 800 / Math.max(w, h));
-  c.width = Math.round(w * s); c.height = Math.round(h * s);
+  var c = el('canvas'), r = scanArea(aim, v.videoWidth, v.videoHeight);
+  var s = Math.min(1, 800 / Math.max(r.w, r.h));
+  c.width = Math.round(r.w * s); c.height = Math.round(r.h * s);
   var ctx = c.getContext('2d', {willReadFrequently: true});
-  ctx.drawImage(v, 0, 0, c.width, c.height);
+  ctx.drawImage(v, r.x, r.y, r.w, r.h, 0, 0, c.width, c.height);
   var img = ctx.getImageData(0, 0, c.width, c.height);
   var code = window.jsQR(img.data, c.width, c.height, {inversionAttempts: 'dontInvert'});
-  if (code && code.data) found(code.data);
+  if (code && code.data) {
+    var loc = code.location || {}, pts = [loc.topLeftCorner, loc.topRightCorner, loc.bottomRightCorner, loc.bottomLeftCorner]
+        .filter(Boolean).map(function (p) { return {x: r.x + p.x / s, y: r.y + p.y / s}; });   // 잘라 낸 그림 좌표 → 영상 좌표
+    if (pickCode([{rawValue: code.data, cornerPoints: pts}], aim)) found(code.data);
+  }
   setTimeout(scanLoop, 150);
 }
 
@@ -732,6 +814,10 @@ function init() {
   el('todaylink').onclick = function (e) { e.preventDefault(); showToday(); };
   el('todayback').onclick = enter;
   el('logout').onclick = function (e) { e.preventDefault(); logout(''); };
+  // 화면을 누를 때마다 소리 장치를 깨워 둔다 (폰은 누른 뒤에만 소리를 낼 수 있고, 앱이 뒤로 갔다 오면 다시 멈춤)
+  ['pointerdown', 'touchend', 'click'].forEach(function (ev) {
+    document.addEventListener(ev, function () { audioReady(); }, true);
+  });
   window.addEventListener('online', function () { flush(true); });
   setInterval(function () { flush(false); }, 30000);
   setInterval(drawRecent, 20000);
