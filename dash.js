@@ -34,15 +34,16 @@ function md(s) { return s ? String(s).slice(5, 10).replace('-', '/') : ''; }   /
 
 function setTab(tab) {
   D.tab = tab;
-  el('tab_in').classList.toggle('on', tab === 'in');
-  el('tab_dash').classList.toggle('on', tab === 'dash');
-  if (tab === 'dash') {
+  ['in', 'photo', 'dash'].forEach(function (t) { el('tab_' + t).classList.toggle('on', tab === t); });
+  if (tab === 'dash' || tab === 'photo') {
     stopCamera(true);    // 카메라는 쉬고, 입고로 돌아오면 다시 켬
-    show('main', false); show('savebar', false); show('today', false); show('dash', true);
+    show('main', false); show('savebar', false); show('today', false);
+    show('dash', tab === 'dash'); show('photo', tab === 'photo');
     window.scrollTo(0, 0);
-    openDash();
+    if (tab === 'dash') openDash();
+    else if (window.photoOpen) photoOpen();   // photo.js
   } else {
-    show('dash', false);
+    show('dash', false); show('photo', false);
     enter();
     if (camWanted) startCamera(true);
   }
@@ -51,11 +52,11 @@ function setTab(tab) {
 /** app.js 가 부름: 로그인 화면(out)·오늘 저장한 것(sub)·입고 화면으로 갈 때 */
 window.dashLeave = function (out, sub) {
   show('tabs', !out && !!st.pin);
-  if (out) { D.s = null; put('dash_s', null); }
-  show('dash', false);
+  if (out) { D.s = null; put('dash_s', null); put('photo_mine', null); if (window.P) P.mine = null; }   // 다른 사람이 쓸 수 있으니
+  show('dash', false); show('photo', false);
   if (!sub) {
     D.tab = 'in';
-    el('tab_in').classList.add('on'); el('tab_dash').classList.remove('on');
+    el('tab_in').classList.add('on'); el('tab_dash').classList.remove('on'); el('tab_photo').classList.remove('on');
   }
 };
 
@@ -235,6 +236,7 @@ function drawOpen(s) {
   ['admin', 'dash_m', 'admin2', 'admins'].forEach(function (k) { try { localStorage.removeItem('ipgo_' + k); } catch (e) {} });
   el('tab_in').onclick = function () { if (D.tab !== 'in') setTab('in'); };
   el('tab_dash').onclick = function () { if (D.tab !== 'dash') setTab('dash'); };
+  el('tab_photo').onclick = function () { if (D.tab !== 'photo') setTab('photo'); };
   el('d_refresh').onclick = function () { fetchDash(true); };
   el('d_find').oninput = function () { D.find = el('d_find').value; D.shown = 30; if (D.s) drawOpen(D.s); };
   el('d_more').onclick = function () { D.shown += 50; if (D.s) drawOpen(D.s); };

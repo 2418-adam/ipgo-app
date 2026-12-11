@@ -19,6 +19,7 @@
 </header>
 <nav class="tabs hide" id="tabs">
   <button id="tab_in" class="on">📷 입고</button>
+  <button id="tab_photo">🧾 영수증</button>
   <button id="tab_dash">📊 현황</button>
 </nav>
 
@@ -122,6 +123,25 @@
   <div class="spacer"></div>
 </section>
 
+<!-- 영수증·거래명세서 찍어 보내기 (photo.js): 받기 폴더의 내 이름 폴더로 → 경리 PC 자동처리 -->
+<section id="photo" class="hide">
+  <label class="shot r"><input type="file" accept="image/*" capture="environment" data-kind="r">🧾 영수증 찍기</label>
+  <label class="shot s"><input type="file" accept="image/*" capture="environment" data-kind="s">📄 거래명세서 찍기</label>
+  <div class="pick">사진첩에서 고르기:
+    <label><input type="file" accept="image/*" multiple data-kind="r">영수증</label> ·
+    <label><input type="file" accept="image/*" multiple data-kind="s">거래명세서</label>
+  </div>
+  <div class="hint">한 장에 한 장씩, 글자가 잘 보이게 똑바로 찍어 주세요. 보내면 1분쯤 뒤 아래에 결과가 나와요.</div>
+  <div id="p_send"></div>
+  <div class="card">
+    <div class="rchead"><h3>내가 보낸 것</h3><button id="p_refresh" class="small">새로 고침</button></div>
+    <div class="dstate" id="p_state"></div>
+    <div id="p_list"></div>
+  </div>
+  <div class="foot">사진은 회사 구글 드라이브 '영수증_받기'·'거래명세서_받기'의 내 이름 폴더로 가고, 경리 PC가 읽어서 경비·입고에 넣어요.</div>
+  <div class="spacer"></div>
+</section>
+
 <div class="savebar hide" id="savebar">
   <button id="save" class="big">저장</button>
 </div>
@@ -159,5 +179,6 @@
 <script src="config.js"></script>
 <script src="app.js"></script>
 <script src="dash.js"></script>
+<script src="photo.js"></script>
 </body>
 </html>

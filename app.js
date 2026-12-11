@@ -4,7 +4,7 @@
  * 저장 전에 확인 화면, 저장 뒤 몇 분 동안은 '되돌리기'(서버에서 기록번호로 그 줄을 지움). */
 'use strict';
 
-var VERSION = '2026-12-11.1';
+var VERSION = '2026-12-11.2';
 var API = window.IPGO_API || '';
 var FIX = ['수정', '재작업'];
 var POST_WORKS = ['와이어', '도금', '연마', '열처리', '흑착색', '아노다이징'];
@@ -37,11 +37,11 @@ function div(cls, text) { var d = document.createElement('div'); d.className = c
 // 서버 (Apps Script)
 // ---------------------------------------------------------------------------
 
-function call(a, body) {
+function call(a, body, waitMs) {   // waitMs: 기다리는 시간 (사진 보내기는 길게)
   if (!API) return Promise.reject(new Error('앱 설정에 서버 주소가 없습니다 (config.js)'));
   body = Object.assign({a: a, pin: st.pin, who: st.who}, body || {});
   var ctl = new AbortController();
-  var timer = setTimeout(function () { ctl.abort(); }, 25000);
+  var timer = setTimeout(function () { ctl.abort(); }, waitMs || 25000);
   return fetch(API, {method: 'POST', body: JSON.stringify(body), signal: ctl.signal, redirect: 'follow'})
       .then(function (r) { return r.json(); })
       .then(function (j) {

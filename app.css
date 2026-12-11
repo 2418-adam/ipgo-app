@@ -156,3 +156,29 @@ table.proc .pk { font-weight: bold; border-radius: 6px; padding: 1px 6px; border
 .num .v small { font-size: 14px; margin-left: 2px; }
 table.proc th, table.proc .pk { white-space: nowrap; }
 #dash .card { scroll-margin-top: 130px; }
+
+/* 영수증·거래명세서 (photo.js) */
+.tabs button { padding: 12px 4px; }
+#photo .shot { display: block; text-align: center; font-size: 24px; font-weight: bold; padding: 22px 12px; border-radius: 14px;
+               color: #fff; margin: 0 0 10px; box-shadow: 0 1px 3px rgba(0,0,0,.2); cursor: pointer; }
+#photo .shot.r { background: #1e8e3e; }
+#photo .shot.s { background: #1a73e8; }
+#photo .shot input, #photo .pick input { display: none; }
+#photo .pick { font-size: 16px; color: #5f6368; margin: 4px 4px 10px; }
+#photo .pick label { display: inline; font-size: 16px; color: #1a73e8; text-decoration: underline; margin: 0; cursor: pointer; }
+#photo .rchead { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+#photo .rchead h3 { margin: 0; }
+#photo .rchead button.small { margin-top: 0; }
+.prow { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid #f1f3f4; font-size: 16px; color: #202124;
+        text-decoration: none; }
+.prow:last-child { border-bottom: 0; }
+.prow img { width: 48px; height: 48px; object-fit: cover; border-radius: 8px; flex: none; background: #e8eaed; }
+.prow .dot { width: 14px; height: 14px; border-radius: 50%; flex: none; }
+.prow .tx { flex: 1; min-width: 0; }
+.prow .tx .a { font-weight: bold; }
+.prow .tx .b { color: #5f6368; font-size: 14px; margin-top: 2px; word-break: break-all; }
+.prow button.small { margin-top: 0; flex: none; }
+.pcard { border-left: 8px solid #1a73e8; }
+.pcard.fail { border-left-color: #c5221f; }
+.ok-c { background: #1e8e3e; } .warn-c { background: #d93025; } .dup-c { background: #5f6368; } .wait-c { background: #f9ab00; }
+.prow button.x { font-size: 18px; padding: 8px 12px; background: #f1f3f4; color: #5f6368; flex: none; }
