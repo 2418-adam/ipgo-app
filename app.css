@@ -163,7 +163,8 @@ table.proc th, table.proc .pk { white-space: nowrap; }
                color: #fff; margin: 0 0 10px; box-shadow: 0 1px 3px rgba(0,0,0,.2); cursor: pointer; }
 #photo .shot.r { background: #1e8e3e; }
 #photo .shot.s { background: #1a73e8; }
-#photo .shot input, #photo .pick input { display: none; }
+#photo .shot, #photo .pick label { position: relative; overflow: hidden; }
+#photo .shot input, #photo .pick input { position: absolute; left: 0; top: 0; width: 1px; height: 1px; opacity: 0; }
 #photo .pick { font-size: 16px; color: #5f6368; margin: 4px 4px 10px; }
 #photo .pick label { display: inline; font-size: 16px; color: #1a73e8; text-decoration: underline; margin: 0; cursor: pointer; }
 #photo .rchead { display: flex; justify-content: space-between; align-items: center; gap: 8px; }

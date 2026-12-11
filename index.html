@@ -10,7 +10,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="app.css?v=2026-12-11.3">
 </head>
 <body>
 <header>
@@ -176,9 +176,10 @@
   </div>
 </div>
 
-<script src="config.js"></script>
-<script src="app.js"></script>
-<script src="dash.js"></script>
-<script src="photo.js"></script>
+<!-- 파일 뒤 ?v= 는 app.js 의 VERSION 과 같게 (폰에 남은 옛 파일과 섞이지 않게, tests/test_phone_app_js.py) -->
+<script src="config.js?v=2026-12-11.3"></script>
+<script src="app.js?v=2026-12-11.3"></script>
+<script src="dash.js?v=2026-12-11.3"></script>
+<script src="photo.js?v=2026-12-11.3"></script>
 </body>
 </html>
