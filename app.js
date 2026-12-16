@@ -4,7 +4,7 @@
  * 저장 전에 확인 화면, 저장 뒤 몇 분 동안은 '되돌리기'(서버에서 기록번호로 그 줄을 지움). */
 'use strict';
 
-var VERSION = '2026-12-11.3';
+var VERSION = '2026-12-16.1';
 var API = window.IPGO_API || '';
 var FIX = ['수정', '재작업'];
 var POST_WORKS = ['와이어', '도금', '연마', '열처리', '흑착색', '아노다이징'];
@@ -153,7 +153,7 @@ function addFromQR(q, quiet) {
     return false;
   }
   var it = {key: key, id: uid(), t: stamp(), d: q.d ? String(q.d).toUpperCase() : '', p: q.p || '', v: q.v || '',
-            n: q.n || '', c: q.c || '', k: q.k || '', a: q.a || '', whole: !q.d, loading: !!q.d,
+            n: q.n || '', c: q.c || '', k: q.k || '', a: q.a || '', whole: !q.d, loading: !!q.d, rev: revOf(q.r),
             kind: '들어옴', work: '', qty: '', memo: ''};
   it.dup = savedToday(it, null);
   if (it.v && !st.vendor) setVendor(it.v);
@@ -165,12 +165,27 @@ function addFromQR(q, quiet) {
   return true;
 }
 
+/* <시험:판> */
+// 판 번호: QR에 r이 없으면 1판. 업체에 보낸 뒤 고친 도면은 PC가 판을 올리고 도면 목록에 최신 판을 적는다 (2026-12-16)
+function revOf(v) { var n = parseInt(String(v || '').replace(/[^0-9]/g, ''), 10); return n > 0 ? n : 1; }
+
+function oldText(it, info) {
+  var now = revOf(info.r);
+  if (!info.r || now <= (it.rev || 1)) return '';
+  var day = String(info.rd || '').replace(/^\d{4}-/, '');
+  return '옛 도면(' + (it.rev || 1) + '판)입니다. 최신은 ' + now + '판' + (day ? '(' + day + ')' : '')
+       + ' — 옛 도면으로 만든 물건인지 확인하세요';
+}
+/* </시험:판> */
+
 function lookup(it) {
   call('look', {ds: [it.d]}).then(function (r) {
     var x = r[it.d] || {};
     var info = x.info || {};
     ['p', 'n', 'c', 'k', 'a'].forEach(function (f) { if (!it[f] && info[f]) it[f] = info[f]; });
     it.unknown = !x.info;
+    var hadOld = !!it.old;
+    it.old = oldText(it, info);
     var p = nextStep(it, x.hist || []);
     it.kind = p.k; it.work = p.w; it.left = p.left;
     it.qty = p.k === '들어옴' ? String(p.left || it.c || 1) : '';
@@ -180,6 +195,7 @@ function lookup(it) {
     it.loading = false;
     saveItems(); draw();
     if (it.dup && !had && st.items.indexOf(it) >= 0) toast('⚠ ' + it.d + ' — ' + dupText(it), 'err');
+    else if (it.old && !hadOld && st.items.indexOf(it) >= 0) toast('⚠ ' + it.d + ' — ' + it.old, 'err');
   }, function (e) {
     it.loading = false;
     it.offline = !!e.net;
@@ -198,7 +214,8 @@ function putDone() { put('done', st.done.slice(0, 30)); }
 function saveable(it) { return it.whole || it.kind; }
 
 function warnOf(it) {
-  return it.err || (it.offline ? '신호 없음 — 공정을 몰라 그냥 "들어옴"으로 저장돼요 (눌러서 고치기)' : '')
+  return it.err || (it.old ? '⚠ ' + it.old : '')
+      || (it.offline ? '신호 없음 — 공정을 몰라 그냥 "들어옴"으로 저장돼요 (눌러서 고치기)' : '')
       || (it.unknown ? '도면 목록에 없는 도번이에요 — 맞는지 확인' : '')
       || (!it.kind && !it.whole ? '이 도면은 모든 공정이 끝났어요 — 저장 안 됨 (눌러서 고치기)' : '');
 }
